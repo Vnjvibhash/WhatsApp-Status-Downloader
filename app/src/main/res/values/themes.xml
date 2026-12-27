@@ -1,14 +1,34 @@
 <resources xmlns:tools="http://schemas.android.com/tools">
     <!-- Base application theme. -->
     <style name="Base.Theme.StatusSaver" parent="Theme.Material3.DayNight.NoActionBar">
-        <!-- Customize your light theme here. -->
         <item name="colorPrimary">@color/colorPrimary</item>
+        <item name="colorOnPrimary">@color/white</item>
         <item name="colorPrimaryVariant">@color/colorPrimaryDark</item>
-        <item name="android:statusBarColor">?attr/colorPrimaryVariant</item>
+        <item name="colorPrimaryContainer">@color/colorBottomNavIndicator</item>
+        <item name="colorOnPrimaryContainer">@color/colorBottomNavActive</item>
+        <item name="colorSecondaryContainer">@color/colorBottomNavIndicator</item>
+        <item name="colorOnSecondaryContainer">@color/colorBottomNavActive</item>
+
+        <item name="android:colorBackground">@color/colorSurface</item>
+        <item name="colorSurface">@color/colorSurface</item>
+        <item name="colorSurfaceContainer">@color/colorSurfaceContainer</item>
+        <item name="colorSurfaceContainerHigh">@color/colorSurfaceContainer</item>
+        <item name="colorOnSurface">@color/colorTextPrimary</item>
+        <item name="colorOnSurfaceVariant">@color/colorTextSecondary</item>
+        <item name="colorOutlineVariant">@color/colorDivider</item>
 
         <item name="fontFamily">@font/helvetice_regular</item>
         <item name="android:includeFontPadding">false</item>
     </style>
 
     <style name="Theme.StatusSaver" parent="Base.Theme.StatusSaver" />
+
+    <style name="Theme.StatusSaver.Preview" parent="Theme.Material3.Dark.NoActionBar">
+        <item name="colorPrimary">@color/colorPrimaryLight</item>
+        <item name="colorOnPrimary">@color/black</item>
+        <item name="android:colorBackground">@color/black</item>
+        <item name="colorSurface">@color/black</item>
+        <item name="fontFamily">@font/helvetice_regular</item>
+        <item name="android:includeFontPadding">false</item>
+    </style>
 </resources>

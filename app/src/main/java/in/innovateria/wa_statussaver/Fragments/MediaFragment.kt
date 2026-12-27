@@ -1,156 +1,69 @@
 package `in`.innovateria.wa_statussaver.Fragments
 
-import android.app.AlertDialog
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
-import androidx.activity.OnBackPressedCallback
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.ViewModelProvider
+import `in`.innovateria.wa_statussaver.Adapters.MediaAdapter
 import `in`.innovateria.wa_statussaver.Data.StatusRepo
-import `in`.innovateria.wa_statussaver.databinding.FragmentMediaBinding
 import `in`.innovateria.wa_statussaver.Models.MediaModel
-import `in`.innovateria.wa_statussaver.Utils.Constants
 import `in`.innovateria.wa_statussaver.Models.StatusViewModel
 import `in`.innovateria.wa_statussaver.Models.StatusViewModelFactory
-import `in`.innovateria.wa_statussaver.Adapters.MediaAdapter
+import `in`.innovateria.wa_statussaver.Utils.Constants
+import `in`.innovateria.wa_statussaver.Utils.applyBottomSystemBarPadding
+import `in`.innovateria.wa_statussaver.databinding.FragmentMediaBinding
 
 class MediaFragment : Fragment() {
+    private var _binding: FragmentMediaBinding? = null
+    private val binding get() = _binding!!
 
-    private val binding by lazy {
-        FragmentMediaBinding.inflate(layoutInflater)
+    private lateinit var viewModel: StatusViewModel
+    private lateinit var adapter: MediaAdapter
+
+    override fun onCreateView(
+        inflater: LayoutInflater,
+        container: ViewGroup?,
+        savedInstanceState: Bundle?
+    ): View {
+        _binding = FragmentMediaBinding.inflate(inflater, container, false)
+        return binding.root
     }
-    lateinit var viewModel: StatusViewModel
-    lateinit var adapter: MediaAdapter
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
-        binding.apply {
-            arguments?.let {
-                val repo = StatusRepo(requireActivity())
-                viewModel = ViewModelProvider(
-                    requireActivity(),
-                    StatusViewModelFactory(repo)
-                )[StatusViewModel::class.java]
-                val mediaType = it.getString(Constants.MEDIA_TYPE_KEY, "")
-                when (mediaType) {
-                    Constants.MEDIA_TYPE_WHATSAPP_IMAGES -> {
-                        viewModel.whatsAppImagesLiveData.observe(requireActivity()) { unFilteredList ->
-                            val filteredList = unFilteredList.distinctBy { model ->
-                                model.fileName
-                            }
 
-                            val list = ArrayList<MediaModel>()
-                            filteredList.forEach { model ->
-                                list.add(model)
-                            }
-                            adapter = MediaAdapter(list, requireActivity())
-                            mediaRecyclerView.adapter = adapter
-                            if (list.size == 0) {
-                                tempMediaText.visibility = View.VISIBLE
-                            } else {
-                                tempMediaText.visibility = View.GONE
-                            }
+    override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+        super.onViewCreated(view, savedInstanceState)
 
-                        }
-                    }
+        val repo = StatusRepo(requireActivity())
+        viewModel = ViewModelProvider(
+            requireActivity(),
+            StatusViewModelFactory(repo)
+        )[StatusViewModel::class.java]
 
-                    Constants.MEDIA_TYPE_WHATSAPP_VIDEOS -> {
-                        viewModel.whatsAppVideosLiveData.observe(requireActivity()) { unFilteredList ->
-                            val filteredList = unFilteredList.distinctBy { model ->
-                                model.fileName
-                            }
+        adapter = MediaAdapter(arrayListOf(), requireActivity())
+        binding.mediaRecyclerView.apply {
+            applyBottomSystemBarPadding()
+            adapter = this@MediaFragment.adapter
+        }
 
-                            val list = ArrayList<MediaModel>()
-                            filteredList.forEach { model ->
-                                list.add(model)
-                            }
-                            adapter = MediaAdapter(list, requireActivity())
-                            mediaRecyclerView.adapter = adapter
-                            if (list.size == 0) {
-                                tempMediaText.visibility = View.VISIBLE
-                            } else {
-                                tempMediaText.visibility = View.GONE
-                            }
-                        }
-                    }
+        val mediaType = arguments?.getString(Constants.MEDIA_TYPE_KEY, "") ?: ""
+        val targetLiveData = when (mediaType) {
+            Constants.MEDIA_TYPE_WHATSAPP_IMAGES -> viewModel.whatsAppImagesLiveData
+            Constants.MEDIA_TYPE_WHATSAPP_VIDEOS -> viewModel.whatsAppVideosLiveData
+            Constants.MEDIA_TYPE_WHATSAPP_BUSINESS_IMAGES -> viewModel.whatsAppBusinessImagesLiveData
+            Constants.MEDIA_TYPE_WHATSAPP_BUSINESS_VIDEOS -> viewModel.whatsAppBusinessVideosLiveData
+            else -> null
+        }
 
-                    Constants.MEDIA_TYPE_WHATSAPP_BUSINESS_IMAGES -> {
-                        viewModel.whatsAppBusinessImagesLiveData.observe(requireActivity()) { unFilteredList ->
-                            val filteredList = unFilteredList.distinctBy { model ->
-                                model.fileName
-                            }
-
-                            val list = ArrayList<MediaModel>()
-                            filteredList.forEach { model ->
-                                list.add(model)
-                            }
-                            adapter = MediaAdapter(list, requireActivity())
-                            mediaRecyclerView.adapter = adapter
-                            if (list.size == 0) {
-                                tempMediaText.visibility = View.VISIBLE
-                            } else {
-                                tempMediaText.visibility = View.GONE
-                            }
-                        }
-                    }
-
-                    Constants.MEDIA_TYPE_WHATSAPP_BUSINESS_VIDEOS -> {
-                        viewModel.whatsAppBusinessVideosLiveData.observe(requireActivity()) { unFilteredList ->
-                            val filteredList = unFilteredList.distinctBy { model ->
-                                model.fileName
-                            }
-
-                            val list = ArrayList<MediaModel>()
-                            filteredList.forEach { model ->
-                                list.add(model)
-                            }
-                            adapter = MediaAdapter(list, requireActivity())
-                            mediaRecyclerView.adapter = adapter
-                            if (list.size == 0) {
-                                tempMediaText.visibility = View.VISIBLE
-                            } else {
-                                tempMediaText.visibility = View.GONE
-                            }
-                        }
-                    }
-                }
-            }
+        targetLiveData?.observe(viewLifecycleOwner) { unFilteredList ->
+            val uniqueList = ArrayList(unFilteredList.distinctBy { it.fileName })
+            adapter.updateList(uniqueList)
+            binding.tempMediaLayout.visibility = if (uniqueList.isEmpty()) View.VISIBLE else View.GONE
         }
     }
 
-    override fun onCreateView(
-        inflater: LayoutInflater, container: ViewGroup?,
-        savedInstanceState: Bundle?
-    ): View {
-        val view = binding.root
-
-        requireActivity().onBackPressedDispatcher.addCallback(
-            viewLifecycleOwner,
-            object : OnBackPressedCallback(true) {
-                override fun handleOnBackPressed() {
-                    showExitConfirmationDialog()
-                }
-            })
-
-        return view
+    override fun onDestroyView() {
+        super.onDestroyView()
+        _binding = null
     }
-
-    private fun showExitConfirmationDialog() {
-        val alertDialog = AlertDialog.Builder(requireContext())
-            .setTitle("Exit App")
-            .setMessage("Are you sure you want to exit?")
-            .setPositiveButton("Yes") { dialog, _ ->
-                // Exit the app
-                requireActivity().finish()
-                dialog.dismiss()
-            }
-            .setNegativeButton("No") { dialog, _ ->
-                // Dismiss the dialog and do nothing
-                dialog.dismiss()
-            }
-            .create()
-        alertDialog.show()
-    }
-
 }

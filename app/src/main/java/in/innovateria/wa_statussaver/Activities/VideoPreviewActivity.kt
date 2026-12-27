@@ -1,42 +1,59 @@
 package `in`.innovateria.wa_statussaver.Activities
 
+import android.graphics.Color
 import android.os.Bundle
-import android.util.Log
+import androidx.activity.SystemBarStyle
+import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
+import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.PagerSnapHelper
 import androidx.recyclerview.widget.RecyclerView
+import `in`.innovateria.wa_statussaver.Adapters.VideoPreviewAdapter
 import `in`.innovateria.wa_statussaver.Models.MediaModel
 import `in`.innovateria.wa_statussaver.Utils.Constants
-import `in`.innovateria.wa_statussaver.Adapters.VideoPreviewAdapter
-import `in`.innovateria.wa_statussaver.Utils.SharedPrefUtils
+import `in`.innovateria.wa_statussaver.Utils.applyBottomSystemBarPadding
+import `in`.innovateria.wa_statussaver.Utils.applyTopSystemBarPadding
+import `in`.innovateria.wa_statussaver.Utils.bindMediaModel
+import `in`.innovateria.wa_statussaver.Utils.getMediaListExtra
 import `in`.innovateria.wa_statussaver.databinding.ActivityVideoPreviewBinding
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 class VideoPreviewActivity : AppCompatActivity() {
-    private val activity = this
     private val binding by lazy {
         ActivityVideoPreviewBinding.inflate(layoutInflater)
     }
-    lateinit var adapter: VideoPreviewAdapter
-    private val TAG = "VideosPreview"
+    private lateinit var adapter: VideoPreviewAdapter
+    private var mediaList: ArrayList<MediaModel> = arrayListOf()
+    private val snapHelper = PagerSnapHelper()
+    private var currentPosition = 0
+
     override fun onCreate(savedInstanceState: Bundle?) {
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
+            navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT)
+        )
         super.onCreate(savedInstanceState)
         setContentView(binding.root)
 
         binding.apply {
-            val list =
-                intent.getSerializableExtra(Constants.MEDIA_LIST_KEY) as ArrayList<MediaModel>
+            toolBar.applyTopSystemBarPadding()
+            toolsHolder.applyBottomSystemBarPadding()
+
+            mediaList = intent.getMediaListExtra(Constants.MEDIA_LIST_KEY)
             val scrollTo = intent.getIntExtra(Constants.MEDIA_SCROLL_KEY, 0)
-            adapter = VideoPreviewAdapter(list, activity)
+                .coerceIn(0, (mediaList.size - 1).coerceAtLeast(0))
+
+            adapter = VideoPreviewAdapter(mediaList, this@VideoPreviewActivity)
             videoRecyclerView.adapter = adapter
-            val pageSnapHelper = PagerSnapHelper()
-            pageSnapHelper.attachToRecyclerView(videoRecyclerView)
+            snapHelper.attachToRecyclerView(videoRecyclerView)
             videoRecyclerView.scrollToPosition(scrollTo)
 
-            // Setup toolbar navigation
+            updateActiveVideo(scrollTo)
+            videoRecyclerView.post {
+                val holder = videoRecyclerView.findViewHolderForAdapterPosition(scrollTo)
+                    as? VideoPreviewAdapter.ViewHolder
+                holder?.play()
+            }
+
             toolBar.setNavigationOnClickListener {
                 onBackPressedDispatcher.onBackPressed()
             }
@@ -44,41 +61,43 @@ class VideoPreviewActivity : AppCompatActivity() {
             videoRecyclerView.addOnScrollListener(object : RecyclerView.OnScrollListener() {
                 override fun onScrollStateChanged(recyclerView: RecyclerView, newState: Int) {
                     super.onScrollStateChanged(recyclerView, newState)
-                    if (newState == RecyclerView.SCROLL_STATE_DRAGGING) {
-                        Log.d(TAG, "onScrollStateChanged: Dragging")
-                        stopAllPlayers()
+                    when (newState) {
+                        RecyclerView.SCROLL_STATE_DRAGGING -> adapter.pauseAllPlayers()
+                        RecyclerView.SCROLL_STATE_IDLE -> {
+                            val layoutManager = recyclerView.layoutManager as? LinearLayoutManager ?: return
+                            val snappedView = snapHelper.findSnapView(layoutManager) ?: return
+                            val snappedPos = layoutManager.getPosition(snappedView)
+                            if (snappedPos != RecyclerView.NO_POSITION) {
+                                adapter.pauseAllPlayers()
+                                updateActiveVideo(snappedPos)
+                                (recyclerView.findViewHolderForAdapterPosition(snappedPos)
+                                    as? VideoPreviewAdapter.ViewHolder)?.play()
+                            }
+                        }
                     }
                 }
             })
         }
     }
 
-    private fun stopAllPlayers() {
-        CoroutineScope(Dispatchers.IO).launch {
-            withContext(Dispatchers.Main) {
-                binding.apply {
-                    for (i in 0 until videoRecyclerView.childCount) {
-                        val child = videoRecyclerView.getChildAt(i)
-                        val viewHolder = videoRecyclerView.getChildViewHolder(child)
-                        if (viewHolder is VideoPreviewAdapter.ViewHolder) {
-                            viewHolder.stopPlayer()
-                        }
-                    }
-                }
-            }
-        }
+    private fun updateActiveVideo(position: Int) {
+        currentPosition = position
+        val model = mediaList.getOrNull(position) ?: return
+        binding.toolBar.subtitle = "${position + 1} / ${mediaList.size}"
+        binding.tools.bindMediaModel(this, model)
     }
 
     override fun onPause() {
         super.onPause()
-        stopAllPlayers()
+        if (::adapter.isInitialized) {
+            adapter.pauseAllPlayers()
+        }
     }
 
     override fun onDestroy() {
         super.onDestroy()
-        stopAllPlayers()
+        if (::adapter.isInitialized) {
+            adapter.releaseAllPlayers()
+        }
     }
-
-
-
 }

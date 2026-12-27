@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Adaptive Night Surfaces & Text -->
+    <color name="colorSurface">#0F1413</color>
+    <color name="colorSurfaceContainer">#1A2321</color>
+    <color name="colorHeaderStart">#0E4E46</color>
+    <color name="colorHeaderEnd">#07342F</color>
+    <color name="colorBottomNavBg">#BD121E1C</color>
+    <color name="colorBottomNavRim">#4D7CE8B5</color>
+    <color name="colorBottomNavInnerRim">#24FFFFFF</color>
+    <color name="colorBottomNavSheenTop">#24FFFFFF</color>
+    <color name="colorBottomNavSheenMid">#08FFFFFF</color>
+    <color name="colorBottomNavSheenBottom">#28040A09</color>
+    <color name="colorBottomNavIndicator">#4225D366</color>
+    <color name="colorBottomNavActive">#84FFB2</color>
+    <color name="colorBottomNavInactive">#B0C2BE</color>
+    <color name="colorBottomNavShadow">#CC000000</color>
+    <color name="colorTextPrimary">#F1F5F4</color>
+    <color name="colorTextSecondary">#9BAEA9</color>
+    <color name="colorCardBorder">#283532</color>
+    <color name="colorDivider">#232F2C</color>
+    <color name="colorIconContainer">#153833</color>
+</resources>

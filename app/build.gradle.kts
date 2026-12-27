@@ -1,29 +1,35 @@
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
-    alias(libs.plugins.google.gms.google.services)
+}
+
+if (file("google-services.json").exists()) {
+    apply(plugin = libs.plugins.google.gms.google.services.get().pluginId)
 }
 
 android {
     namespace = "in.innovateria.wa_statussaver"
-    compileSdk = 35
+    compileSdk = 36
 
     defaultConfig {
-        buildFeatures{
-            viewBinding = true
-        }
         applicationId = "in.innovateria.wa_statussaver"
         minSdk = 21
-        targetSdk = 35
-        versionCode = 5
-        versionName = "1.2"
+        targetSdk = 36
+        versionCode = 6
+        versionName = "1.3"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+    }
+
+    buildFeatures {
+        viewBinding = true
+        buildConfig = true
     }
 
     buildTypes {
         release {
             isMinifyEnabled = true
+            isShrinkResources = true
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
@@ -31,11 +37,14 @@ android {
         }
     }
     compileOptions {
-        sourceCompatibility = JavaVersion.VERSION_19
-        targetCompatibility = JavaVersion.VERSION_19
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
     }
-    kotlinOptions {
-        jvmTarget = "19"
+}
+
+kotlin {
+    compilerOptions {
+        jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
     }
 }
 
@@ -46,12 +55,13 @@ dependencies {
     implementation(libs.material)
     implementation(libs.androidx.activity)
     implementation(libs.androidx.constraintlayout)
-    implementation(libs.firebase.analytics)
+    if (file("google-services.json").exists()) {
+        implementation(libs.firebase.analytics)
+    }
     testImplementation(libs.junit)
     androidTestImplementation(libs.androidx.junit)
     androidTestImplementation(libs.androidx.espresso.core)
 
-    implementation(libs.support.design)
     implementation(libs.androidx.activity.ktx)
     implementation(libs.androidx.fragment.ktx)
 

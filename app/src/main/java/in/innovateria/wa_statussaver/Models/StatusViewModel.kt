@@ -1,135 +1,87 @@
 package `in`.innovateria.wa_statussaver.Models
 
-import android.util.Log
-import androidx.lifecycle.LifecycleOwner
-import androidx.lifecycle.MutableLiveData
+import androidx.lifecycle.LiveData
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.map
+import androidx.lifecycle.viewModelScope
 import `in`.innovateria.wa_statussaver.Data.StatusRepo
-import `in`.innovateria.wa_statussaver.Models.MEDIA_TYPE_IMAGE
-import `in`.innovateria.wa_statussaver.Models.MEDIA_TYPE_VIDEO
-import `in`.innovateria.wa_statussaver.Models.MediaModel
 import `in`.innovateria.wa_statussaver.Utils.Constants
 import `in`.innovateria.wa_statussaver.Utils.SharedPrefKeys
 import `in`.innovateria.wa_statussaver.Utils.SharedPrefUtils
-import kotlinx.coroutines.CoroutineScope
+import `in`.innovateria.wa_statussaver.Utils.isStatusExist
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 class StatusViewModel(val repo: StatusRepo) : ViewModel() {
-    private val wpStatusLiveData get() = repo.whatsAppStatusesLiveData
-    private val wpBusinessStatusLiveData get() = repo.whatsAppBusinessStatusesLiveData
-    private val TAG = "StatusViewModel"
 
     // wp main
-    val whatsAppImagesLiveData = MutableLiveData<ArrayList<MediaModel>>()
-    val whatsAppVideosLiveData = MutableLiveData<ArrayList<MediaModel>>()
+    val whatsAppImagesLiveData: LiveData<ArrayList<MediaModel>> =
+        repo.whatsAppStatusesLiveData.map { list -> filterByType(list, MEDIA_TYPE_IMAGE) }
+    val whatsAppVideosLiveData: LiveData<ArrayList<MediaModel>> =
+        repo.whatsAppStatusesLiveData.map { list -> filterByType(list, MEDIA_TYPE_VIDEO) }
 
     // wp business
-    val whatsAppBusinessImagesLiveData = MutableLiveData<ArrayList<MediaModel>>()
-    val whatsAppBusinessVideosLiveData = MutableLiveData<ArrayList<MediaModel>>()
-
-    private var isPermissionsGranted = false
+    val whatsAppBusinessImagesLiveData: LiveData<ArrayList<MediaModel>> =
+        repo.whatsAppBusinessStatusesLiveData.map { list -> filterByType(list, MEDIA_TYPE_IMAGE) }
+    val whatsAppBusinessVideosLiveData: LiveData<ArrayList<MediaModel>> =
+        repo.whatsAppBusinessStatusesLiveData.map { list -> filterByType(list, MEDIA_TYPE_VIDEO) }
 
     init {
-        SharedPrefUtils.init(repo.context)
-
-        val wpPermissions =
-            SharedPrefUtils.getPrefBoolean(SharedPrefKeys.PREF_KEY_WP_PERMISSION_GRANTED, false)
-        val wpBusinessPermissions = SharedPrefUtils.getPrefBoolean(
-            SharedPrefKeys.PREF_KEY_WP_BUSINESS_PERMISSION_GRANTED,
-            false
-        )
-
-        isPermissionsGranted = wpPermissions && wpBusinessPermissions
-        Log.d(TAG, "Status View Model: isPermissions=> $isPermissionsGranted ")
-        if (isPermissionsGranted) {
-            Log.d(TAG, "Status View Model: Permissions Already Granted Getting Statuses ")
-            CoroutineScope(Dispatchers.IO).launch {
-                repo.getAllStatuses()
-
-            }
-            CoroutineScope(Dispatchers.IO).launch {
-                repo.getAllStatuses(Constants.TYPE_WHATSAPP_BUSINESS)
-            }
+        if (SharedPrefUtils.getPrefBoolean(SharedPrefKeys.PREF_KEY_WP_PERMISSION_GRANTED, false)) {
+            getWhatsAppStatuses()
+        }
+        if (SharedPrefUtils.getPrefBoolean(
+                SharedPrefKeys.PREF_KEY_WP_BUSINESS_PERMISSION_GRANTED,
+                false
+            )
+        ) {
+            getWhatsAppBusinessStatuses()
         }
     }
 
     fun getWhatsAppStatuses() {
-        CoroutineScope(Dispatchers.IO).launch {
-            if (!isPermissionsGranted) {
-                Log.d(TAG, "getWhatsAppStatuses: Requesting WP Statuses")
-
-                repo.getAllStatuses()
-            }
-
-            withContext(Dispatchers.Main){
-                getWhatsAppImages()
-                getWhatsAppVideos()
-            }
-
+        viewModelScope.launch(Dispatchers.IO) {
+            repo.getAllStatuses(Constants.TYPE_WHATSAPP_MAIN)
         }
     }
-
-    fun getWhatsAppImages() {
-        wpStatusLiveData.observe(repo.activity as LifecycleOwner) {
-            val tempList = ArrayList<MediaModel>()
-            it.forEach {mediaModel->
-                if (mediaModel.type == MEDIA_TYPE_IMAGE){
-                    tempList.add(mediaModel)
-                }
-            }
-            whatsAppImagesLiveData.postValue(tempList)
-        }
-    }
-    fun getWhatsAppVideos() {
-        wpStatusLiveData.observe(repo.activity as LifecycleOwner) {
-            val tempList = ArrayList<MediaModel>()
-            it.forEach {mediaModel->
-                if (mediaModel.type == MEDIA_TYPE_VIDEO){
-                    tempList.add(mediaModel)
-                }
-            }
-            whatsAppVideosLiveData.postValue(tempList)
-        }
-    }
-
 
     fun getWhatsAppBusinessStatuses() {
-        CoroutineScope(Dispatchers.IO).launch {
-            if (!isPermissionsGranted) {
-                Log.d(TAG, "getWhatsAppStatuses: Requesting WP Business Statuses")
-                repo.getAllStatuses(Constants.TYPE_WHATSAPP_BUSINESS)
-            }
-
-            withContext(Dispatchers.Main){
-                getWhatsAppBusinessImages()
-                getWhatsAppBusinessVideos()
-            }
-
+        viewModelScope.launch(Dispatchers.IO) {
+            repo.getAllStatuses(Constants.TYPE_WHATSAPP_BUSINESS)
         }
     }
 
-    fun getWhatsAppBusinessImages() {
-        wpBusinessStatusLiveData.observe(repo.activity as LifecycleOwner) {
-            val tempList = ArrayList<MediaModel>()
-            it.forEach {mediaModel->
-                if (mediaModel.type == MEDIA_TYPE_IMAGE){
-                    tempList.add(mediaModel)
-                }
+    fun refreshSavedStates(context: android.content.Context) {
+        updateSavedFlags(context, repo.whatsAppStatusesLiveData)
+        updateSavedFlags(context, repo.whatsAppBusinessStatusesLiveData)
+    }
+
+    private fun updateSavedFlags(
+        context: android.content.Context,
+        liveData: androidx.lifecycle.MutableLiveData<ArrayList<MediaModel>>
+    ) {
+        val current = liveData.value ?: return
+        var changed = false
+        val updated = ArrayList<MediaModel>(current.size)
+        for (item in current) {
+            val exists = context.isStatusExist(item.fileName)
+            if (exists != item.isDownloaded) {
+                changed = true
             }
-            whatsAppBusinessImagesLiveData.postValue(tempList)
+            updated.add(item.copy(isDownloaded = exists))
+        }
+        if (changed) {
+            liveData.value = updated
         }
     }
-    fun getWhatsAppBusinessVideos() {
-        wpBusinessStatusLiveData.observe(repo.activity as LifecycleOwner) {
-            val tempList = ArrayList<MediaModel>()
-            it.forEach {mediaModel->
-                if (mediaModel.type == MEDIA_TYPE_VIDEO){
-                    tempList.add(mediaModel)
-                }
+
+    private fun filterByType(source: ArrayList<MediaModel>, type: String): ArrayList<MediaModel> {
+        val filtered = ArrayList<MediaModel>()
+        for (item in source) {
+            if (item.type == type) {
+                filtered.add(item)
             }
-            whatsAppBusinessVideosLiveData.postValue(tempList)
         }
+        return filtered
     }
 }
